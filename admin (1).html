@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KBC X Game - Super Admin Panel</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Firebase SDK (Realtime Database Edition) -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+</head>
+<body class="bg-slate-900 text-white font-sans">
+
+    <!-- Login Screen (UID Verification ke sath) -->
+    <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4">
+        <div class="bg-slate-800 p-8 rounded-2xl shadow-2xl max-w-md w-full border border-amber-500/30 text-center">
+            <div class="text-5xl mb-4">👑</div>
+            <h1 class="text-2xl font-bold text-amber-400 mb-2">KBC X Admin Panel</h1>
+            <p class="text-slate-400 text-sm mb-6">लॉगिन करने के बाद आपके Admin UID की जांच की जाएगी। केवल अधिकृत एडमिन ही प्रवेश कर सकते हैं।</p>
+            
+            <button onclick="adminLogin()" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold py-3 px-4 rounded-xl flex items-center justify-center gap-3 transition shadow-lg">
+                <i class="fab fa-google"></i> Google से Admin Login करें
+            </button>
+            
+            <div id="loginStatusBox" class="mt-4 hidden p-3 rounded-lg bg-slate-900 border border-slate-700 text-xs">
+                <p id="loginMsg" class="text-red-400 font-semibold"></p>
+                <p id="detectedUid" class="text-slate-400 mt-1 select-all"></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Dashboard (Sirf Verified Admin UID ke liye khulega) -->
+    <div id="adminDashboard" class="hidden min-h-screen flex flex-col md:flex-row">
+        
+        <!-- Sidebar -->
+        <aside class="w-full md:w-64 bg-slate-800 border-r border-slate-700 p-5 flex flex-col justify-between">
+            <div>
+                <div class="flex items-center gap-3 mb-8">
+                    <span class="text-3xl">👑</span>
+                    <div>
+                        <h2 class="font-bold text-amber-400 text-lg">KBC X ADMIN</h2>
+                        <span class="text-xs text-emerald-400">● UID Verified</span>
+                    </div>
+                </div>
+                <nav class="space-y-2">
+                    <button onclick="showTab('ai-gen', this)" class="tab-btn w-full text-left px-4 py-3 rounded-xl bg-amber-500/20 text-amber-400 font-semibold flex items-center gap-3">
+                        <i class="fas fa-robot"></i> AI प्रश्न बनाएं (1000+)
+                    </button>
+                    <button onclick="showTab('questions', this)" class="tab-btn w-full text-left px-4 py-3 rounded-xl hover:bg-slate-700 text-slate-300 flex items-center gap-3">
+                        <i class="fas fa-database"></i> Question Bank & CSV
+                    </button>
+                    <button onclick="showTab('tournaments', this)" class="tab-btn w-full text-left px-4 py-3 rounded-xl hover:bg-slate-700 text-slate-300 flex items-center gap-3">
+                        <i class="fas fa-trophy"></i> Tournaments
+                    </button>
+                    <button onclick="showTab('players', this)" class="tab-btn w-full text-left px-4 py-3 rounded-xl hover:bg-slate-700 text-slate-300 flex items-center gap-3">
+                        <i class="fas fa-users"></i> Players Control
+                    </button>
+                    <button onclick="showTab('settings', this)" class="tab-btn w-full text-left px-4 py-3 rounded-xl hover:bg-slate-700 text-slate-300 flex items-center gap-3">
+                        <i class="fas fa-sliders-h"></i> Game Settings & Notice
+                    </button>
+                </nav>
+            </div>
+            <div class="pt-6 border-t border-slate-700 mt-6">
+                <p id="adminEmailDisplay" class="text-xs text-slate-300 truncate font-semibold"></p>
+                <p id="adminUidDisplay" class="text-[10px] text-amber-400/80 truncate mb-3"></p>
+                <button onclick="logout()" class="w-full bg-red-500/20 hover:bg-red-500/30 text-red-400 py-2 rounded-lg text-sm font-semibold transition">
+                    <i class="fas fa-sign-out-alt"></i> Logout
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 p-6 md:p-8 overflow-y-auto">
+            
+            <!-- Top Stats -->
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+                <div class="bg-slate-800 p-4 rounded-xl border border-slate-700">
+                    <p class="text-slate-400 text-xs">कुल प्रश्न (Questions)</p>
+                    <h3 id="statQuestions" class="text-2xl font-bold text-amber-400 mt-1">0</h3>
+                </div>
+                <div class="bg-slate-800 p-4 rounded-xl border border-slate-700">
+                    <p class="text-slate-400 text-xs">कुल खिलाड़ी (Players)</p>
+                    <h3 id="statPlayers" class="text-2xl font-bold text-emerald-400 mt-1">0</h3>
+                </div>
+                <div class="bg-slate-800 p-4 rounded-xl border border-slate-700">
+                    <p class="text-slate-400 text-xs">सक्रिय टूर्नामेंट</p>
+                    <h3 id="statTournaments" class="text-2xl font-bold text-purple-400 mt-1">0</h3>
+                </div>
+                <div class="bg-slate-800 p-4 rounded-xl border border-slate-700">
+                    <p class="text-slate-400 text-xs">गेम स्टेटस</p>
+                    <h3 id="statStatus" class="text-2xl font-bold text-sky-400 mt-1">LIVE</h3>
+                </div>
+            </div>
+
+            <!-- TAB 1: AI QUESTION GENERATOR -->
+            <div id="tab-ai-gen" class="tab-content">
+                <div class="bg-slate-800 p-6 rounded-2xl border border-slate-700 mb-6">
+                    <h2 class="text-xl font-bold text-amber-400 mb-2"><i class="fas fa-magic"></i> AI से प्रश्नों का भंडार तैयार करें (1,000+ Questions)</h2>
+                    <p class="text-slate-400 text-sm mb-4">अपनी Gemini API Key डालें और किसी भी विषय पर हिंदी + English में प्रश्न जनरेट करें। 20 बार 50-50 प्रश्न बनाकर आप आसानी से 1000+ प्रश्न जोड़ सकते हैं।</p>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                        <div>
+                            <label class="block text-xs text-slate-400 mb-1">Gemini API Key</label>
+                            <input type="password" id="geminiApiKey" placeholder="AIzaSy..." class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-400 mb-1">विषय (Topic)</label>
+                            <input type="text" id="aiTopic" placeholder="जैसे: भारतीय संविधान, विज्ञान, इतिहास..." class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">प्रश्नों की संख्या</label>
+                                <select id="aiCount" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+                                    <option value="10">10 प्रश्न</option>
+                                    <option value="25">25 प्रश्न</option>
+                                    <option value="50" selected>50 प्रश्न (एक साथ)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">स्तर (Level)</label>
+                                <select id="aiDifficulty" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+                                    <option value="Easy">Easy</option>
+                                    <option value="Medium" selected>Medium</option>
+                                    <option value="Hard">Hard</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button onclick="generateAIQuestions()" id="btnGenerateAI" class="bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold py-2.5 px-6 rounded-xl transition">
+                        <i class="fas fa-bolt"></i> AI से प्रश्न तैयार करें
+                    </button>
+                    <span id="aiLoading" class="ml-4 text-amber-400 text-sm hidden"><i class="fas fa-spinner fa-spin"></i> प्रश्न बन रहे हैं, कृपया प्रतीक्षा करें...</span>
+                </div>
+
+                <!-- Preview & Publish Generated Questions -->
+                <div id="aiPreviewBox" class="hidden bg-slate-800 p-6 rounded-2xl border border-emerald-500/40">
+                    <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
+                        <h3 class="font-bold text-emerald-400">तैयार किए गए प्रश्न (<span id="previewCount">0</span>) - जाँच करें और Publish करें</h3>
+                        <button onclick="publishGeneratedQuestions()" class="bg-emerald-500 hover:bg-emerald-600 text-slate-900 font-bold py-2 px-5 rounded-lg text-sm">
+                            <i class="fas fa-cloud-upload-alt"></i> सभी को Firebase में Publish करें
+                        </button>
+                    </div>
+                    <div id="aiQuestionsList" class="space-y-3 max-h-96 overflow-y-auto pr-2"></div>
+                </div>
+            </div>
+
+            <!-- TAB 2: MANUAL & CSV UPLOAD + QUESTION LIST -->
+            <div id="tab-questions" class="tab-content hidden space-y-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Manual Add -->
+                    <div class="bg-slate-800 p-6 rounded-2xl border border-slate-700">
+                        <h3 class="text-lg font-bold text-amber-400 mb-4">नया प्रश्न खुद जोड़ें</h3>
+                        <div class="space-y-3">
+                            <input type="text" id="qHi" placeholder="प्रश्न (हिंदी में)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+                            <input type="text" id="qEn" placeholder="Question (in English)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+                            <div class="grid grid-cols-2 gap-2">
+                                <input type="text" id="optA" placeholder="विकल्प A" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+                                <input type="text" id="optB" placeholder="विकल्प B" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+                                <input type="text" id="optC" placeholder="विकल्प C" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+                                <input type="text" id="optD" placeholder="विकल्प D" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+                            </div>
+                            <input type="text" id="qExp" placeholder="सही उत्तर की व्याख्या (Explanation - Optional)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+                            <div class="grid grid-cols-3 gap-2">
+                                <select id="correctOpt" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+                                    <option value="0">सही: A</option>
+                                    <option value="1">सही: B</option>
+                                    <option value="2">सही: C</option>
+                                    <option value="3">सही: D</option>
+                                </select>
+                                <select id="qDiff" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+                                    <option value="Easy">Easy</option>
+                                    <option value="Medium">Medium</option>
+                                    <option value="Hard">Hard</option>
+                                </select>
+                                <input type="text" id="qCat" placeholder="Category (GK)" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+                            </div>
+                            <button onclick="addManualQuestion()" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold py-2 rounded-lg transition">Save Question</button>
+                        </div>
+                    </div>
+
+                    <!-- CSV Bulk Upload -->
+                    <div class="bg-slate-800 p-6 rounded-2xl border border-slate-700 flex flex-col justify-between">
+                        <div>
+                            <h3 class="text-lg font-bold text-amber-400 mb-2">Excel / CSV से Bulk Upload</h3>
+                            <p class="text-xs text-slate-400 mb-3">CSV फाइल में पहली लाइन Header रखें और कॉलम इस क्रम में हों:</p>
+                            <code class="block bg-slate-900 p-2 rounded text-xs text-emerald-400 mb-4 overflow-x-auto">Question_Hi, Question_En, OptA, OptB, OptC, OptD, CorrectIndex(0-3), Category</code>
+                            <input type="file" id="csvFile" accept=".csv" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-3 text-sm mb-4">
+                        </div>
+                        <button onclick="uploadCSV()" class="w-full bg-emerald-500 hover:bg-emerald-600 text-slate-900 font-bold py-2.5 px-6 rounded-lg transition">
+                            <i class="fas fa-file-csv"></i> CSV Upload करें
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Recent Questions List -->
+                <div class="bg-slate-800 p-6 rounded-2xl border border-slate-700">
+                    <h3 class="text-lg font-bold text-amber-400 mb-4">हाल ही में जोड़े गए प्रश्न (आखिरी 30)</h3>
+                    <div id="savedQuestionsList" class="space-y-2 max-h-96 overflow-y-auto"></div>
+                </div>
+            </div>
+
+            <!-- TAB 3: TOURNAMENTS -->
+            <div id="tab-tournaments" class="tab-content hidden">
+                <div class="bg-slate-800 p-6 rounded-2xl border border-slate-700 mb-6">
+                    <h3 class="text-lg font-bold text-amber-400 mb-4">नया Tournament बनाएं</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
+                        <input type="text" id="tName" placeholder="टूर्नामेंट का नाम (जैसे: Sunday Mega KBC)" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+                        <input type="datetime-local" id="tTime" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+                        <input type="number" id="tPrize" placeholder="इनाम Coins (जैसे: 50000)" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+                        <input type="number" id="tEntry" placeholder="Entry Fee Coins (0 = Free)" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+                        <input type="number" id="tQuestions" placeholder="प्रश्नों की संख्या (जैसे: 15)" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+                        <input type="text" id="tRules" placeholder="नियम (जैसे: हर सही जवाब के +100 अंक)" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+                    </div>
+                    <button onclick="createTournament()" class="bg-purple-500 hover:bg-purple-600 text-white font-bold py-2 px-6 rounded-lg transition">
+                        <i class="fas fa-plus-circle"></i> Tournament लाइव करें
+                    </button>
+                </div>
+                <div id="tournamentList" class="space-y-3"></div>
+            </div>
+
+            <!-- TAB 4: PLAYERS MANAGEMENT -->
+            <div id="tab-players" class="tab-content hidden">
+                <div class="bg-slate-800 p-6 rounded-2xl border border-slate-700">
+                    <h3 class="text-lg font-bold text-amber-400 mb-4">खिलाड़ियों की सूची (Players Management)</h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm">
+                            <thead class="border-b border-slate-700 text-slate-400">
+                                <tr>
+                                    <th class="py-2">नाम / Email</th>
+                                    <th class="py-2">Coins</th>
+                                    <th class="py-2">Score</th>
+                                    <th class="py-2">स्टेटस</th>
+                                    <th class="py-2">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="playersTableBody" class="divide-y divide-slate-700"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 5: GAME SETTINGS & NOTICE -->
+            <div id="tab-settings" class="tab-content hidden">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Notice Board -->
+                    <div class="bg-slate-800 p-6 rounded-2xl border border-slate-700">
+                        <h3 class="text-lg font-bold text-amber-400 mb-4"><i class="fas fa-bullhorn"></i> Live Notice / Announcement</h3>
+                        <textarea id="noticeText" rows="3" placeholder="गेम के होम पेज पर दिखने वाला संदेश लिखें..." class="w-full bg-slate-900 border border-slate-700 rounded-lg p-3 text-sm mb-3"></textarea>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <label class="flex items-center gap-2 text-sm text-red-400 font-semibold cursor-pointer">
+                                <input type="checkbox" id="maintenanceMode" class="w-4 h-4"> Maintenance Mode चालू करें
+                            </label>
+                            <button onclick="saveNotice()" class="bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold py-2 px-5 rounded-lg text-sm">Notice अपडेट करें</button>
+                        </div>
+                    </div>
+
+                    <!-- Game Rules -->
+                    <div class="bg-slate-800 p-6 rounded-2xl border border-slate-700">
+                        <h3 class="text-lg font-bold text-amber-400 mb-4"><i class="fas fa-cogs"></i> Game Control Settings</h3>
+                        <div class="space-y-3 text-sm">
+                            <div>
+                                <label class="text-slate-400">प्रति प्रश्न समय (Seconds)</label>
+                                <input type="number" id="setTimer" value="25" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 mt-1">
+                            </div>
+                            <div>
+                                <label class="text-slate-400">नए यूज़र को मिलने वाले मुफ्त Coins</label>
+                                <input type="number" id="setSignupCoins" value="500" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 mt-1">
+                            </div>
+                            <div>
+                                <label class="text-slate-400">प्रति मैच प्रश्नों की संख्या</label>
+                                <input type="number" id="setMatchQuestions" value="15" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 mt-1">
+                            </div>
+                            <button onclick="saveGameSettings()" class="bg-emerald-500 hover:bg-emerald-600 text-slate-900 font-bold py-2 px-5 rounded-lg">Settings सेव करें</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. APNA FIREBASE CONFIG YAHAN PASTE KAREIN
+        // (Jo aapke index.html mein pehle se laga hai)
+        // ==========================================
+        const firebaseConfig = {
+            apiKey: "YOUR_FIREBASE_API_KEY",
+            authDomain: "YOUR_PROJECT.firebaseapp.com",
+            databaseURL: "https://YOUR_PROJECT-default-rtdb.firebaseio.com",
+            projectId: "YOUR_PROJECT_ID",
+            storageBucket: "YOUR_PROJECT.appspot.com",
+            messagingSenderId: "YOUR_SENDER_ID",
+            appId: "YOUR_APP_ID"
+        };
+
+        // ==========================================
+        // 2. AAPKA VERIFIED ADMIN UID CODE (PRE-SET)
+        // ==========================================
+        const ALLOWED_ADMIN_UID = "tMkxdUNcJzPvxANJPP8zEggbP3U2"; 
+
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.database();
+
+        let generatedQuestionsCache = [];
+
+        // Auto-check session on page reload
+        auth.onAuthStateChanged((user) => {
+            if (user) {
+                verifyAdminUser(user);
+            }
+        });
+
+        // Admin Authentication with UID Verification
+        function adminLogin() {
+            const provider = new firebase.auth.GoogleAuthProvider();
+            auth.signInWithPopup(provider).then((result) => {
+                verifyAdminUser(result.user);
+            }).catch(e => {
+                const statusBox = document.getElementById('loginStatusBox');
+                statusBox.classList.remove('hidden');
+                document.getElementById('loginMsg').innerText = "Login Error: " + e.message;
+            });
+        }
+
+        function verifyAdminUser(user) {
+            if (user.uid === ALLOWED_ADMIN_UID) {
+                document.getElementById('loginScreen').classList.add('hidden');
+                document.getElementById('adminDashboard').classList.remove('hidden');
+                document.getElementById('adminEmailDisplay').innerText = user.email || "Admin";
+                document.getElementById('adminUidDisplay').innerText = "UID: " + user.uid;
+                loadDashboardStats();
+            } else {
+                const statusBox = document.getElementById('loginStatusBox');
+                statusBox.classList.remove('hidden');
+                document.getElementById('loginMsg').innerText = "❌ Access Denied! आपकी ID Admin के रूप में अधिकृत नहीं है।";
+                document.getElementById('detectedUid').innerText = "आपकी लॉगिन UID: " + user.uid;
+                auth.signOut();
+            }
+        }
+
+        function logout() {
+            auth.signOut().then(() => location.reload());
+        }
+
+        // Tab Navigation
+        function showTab(tabId, btn) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById('tab-' + tabId).classList.remove('hidden');
+            document.querySelectorAll('.tab-btn').forEach(b => {
+                b.classList.remove('bg-amber-500/20', 'text-amber-400', 'font-semibold');
+                b.classList.add('text-slate-300');
+            });
+            if (btn) {
+                btn.classList.add('bg-amber-500/20', 'text-amber-400', 'font-semibold');
+                btn.classList.remove('text-slate-300');
+            }
+        }
+
+        // Load Stats & Data
+        function loadDashboardStats() {
+            db.ref('questions').on('value', snap => {
+                document.getElementById('statQuestions').innerText = snap.numChildren();
+                renderSavedQuestions(snap.val());
+            });
+            db.ref('users').on('value', snap => {
+                document.getElementById('statPlayers').innerText = snap.numChildren();
+                renderPlayersTable(snap.val());
+            });
+            db.ref('tournaments').on('value', snap => {
+                document.getElementById('statTournaments').innerText = snap.numChildren();
+                renderTournaments(snap.val());
+            });
+            db.ref('settings/notice').on('value', snap => {
+                const val = snap.val();
+                if (val) {
+                    document.getElementById('noticeText').value = val.text || '';
+                    document.getElementById('maintenanceMode').checked = !!val.maintenance;
+                    document.getElementById('statStatus').innerText = val.maintenance ? 'MAINTENANCE' : 'LIVE';
+                    document.getElementById('statStatus').className = val.maintenance ? 'text-2xl font-bold text-red-400 mt-1' : 'text-2xl font-bold text-sky-400 mt-1';
+                }
+            });
+            db.ref('settings/rules').on('value', snap => {
+                const val = snap.val();
+                if (val) {
+                    if (val.timer) document.getElementById('setTimer').value = val.timer;
+                    if (val.signupCoins) document.getElementById('setSignupCoins').value = val.signupCoins;
+                    if (val.matchQuestions) document.getElementById('setMatchQuestions').value = val.matchQuestions;
+                }
+            });
+        }
+
+        // ==========================================
+        // AI QUESTION GENERATOR (GEMINI API)
+        // ==========================================
+        async function generateAIQuestions() {
+            const apiKey = document.getElementById('geminiApiKey').value.trim();
+            const topic = document.getElementById('aiTopic').value.trim();
+            const count = document.getElementById('aiCount').value;
+            const difficulty = document.getElementById('aiDifficulty').value;
+
+            if (!apiKey || !topic) return alert("कृपया Gemini API Key और Topic दोनों भरें!");
+            localStorage.setItem('kbc_gemini_key', apiKey);
+
+            document.getElementById('aiLoading').classList.remove('hidden');
+            document.getElementById('btnGenerateAI').disabled = true;
+
+            const prompt = `Generate ${count} KBC style multiple choice questions on the topic "${topic}" with difficulty "${difficulty}". 
+            Provide both Hindi and English for question, options, and short explanation.
+            Return ONLY a valid JSON array with this exact structure, no markdown formatting:
+            [{"q_hi":"हिंदी प्रश्न","q_en":"English Question","options_hi":["A","B","C","D"],"options_en":["A","B","C","D"],"answer":0,"explanation":"संक्षिप्त व्याख्या","category":"${topic}","difficulty":"${difficulty}"}]`;
+
+            try {
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+                });
+
+                const data = await response.json();
+                if (data.error) throw new Error(data.error.message);
+
+                let rawText = data.candidates[0].content.parts[0].text;
+                rawText = rawText.replace(/```json/g, '').replace(/```/g, '').trim();
+                
+                generatedQuestionsCache = JSON.parse(rawText);
+                renderAIPreview();
+            } catch (error) {
+                alert("AI से प्रश्न बनाने में त्रुटि आई: " + error.message);
+            } finally {
+                document.getElementById('aiLoading').classList.add('hidden');
+                document.getElementById('btnGenerateAI').disabled = false;
+            }
+        }
+
+        function renderAIPreview() {
+            const box = document.getElementById('aiPreviewBox');
+            const list = document.getElementById('aiQuestionsList');
+            document.getElementById('previewCount').innerText = generatedQuestionsCache.length;
+            box.classList.remove('hidden');
+            list.innerHTML = '';
+
+            generatedQuestionsCache.forEach((item, idx) => {
+                list.innerHTML += `
+                    <div class="bg-slate-900 p-3 rounded-lg border border-slate-700 text-sm flex justify-between items-start gap-3">
+                        <div>
+                            <p class="font-bold text-amber-300">Q${idx+1}: ${item.q_hi} / ${item.q_en}</p>
+                            <p class="text-slate-400 text-xs mt-1">Options: ${item.options_hi.join(' | ')} <span class="text-emerald-400 font-semibold">(सही: ${item.options_hi[item.answer]})</span></p>
+                        </div>
+                        <button onclick="removePreviewItem(${idx})" class="text-red-400 hover:text-red-300 text-xs px-2 py-1">हटाएं</button>
+                    </div>
+                `;
+            });
+        }
+
+        function removePreviewItem(index) {
+            generatedQuestionsCache.splice(index, 1);
+            renderAIPreview();
+        }
+
+        function publishGeneratedQuestions() {
+            if (generatedQuestionsCache.length === 0) return;
+            const updates = {};
+            generatedQuestionsCache.forEach(q => {
+                const newKey = db.ref('questions').push().key;
+                updates['/questions/' + newKey] = q;
+            });
+            db.ref().update(updates).then(() => {
+                alert(`✅ ${generatedQuestionsCache.length} प्रश्न सफलतापूर्वक Firebase में Publish हो गए!`);
+                generatedQuestionsCache = [];
+                document.getElementById('aiPreviewBox').classList.add('hidden');
+            }).catch(e => alert("Error: " + e.message));
+        }
+
+        // Manual Question Add
+        function addManualQuestion() {
+            const qHi = document.getElementById('qHi').value.trim();
+            if (!qHi) return alert("कृपया प्रश्न लिखें!");
+
+            const qData = {
+                q_hi: qHi,
+                q_en: document.getElementById('qEn').value.trim() || qHi,
+                options_hi: [
+                    document.getElementById('optA').value.trim(),
+                    document.getElementById('optB').value.trim(),
+                    document.getElementById('optC').value.trim(),
+                    document.getElementById('optD').value.trim()
+                ],
+                options_en: [
+                    document.getElementById('optA').value.trim(),
+                    document.getElementById('optB').value.trim(),
+                    document.getElementById('optC').value.trim(),
+                    document.getElementById('optD').value.trim()
+                ],
+                answer: parseInt(document.getElementById('correctOpt').value),
+                explanation: document.getElementById('qExp').value.trim(),
+                difficulty: document.getElementById('qDiff').value,
+                category: document.getElementById('qCat').value.trim() || 'General'
+            };
+            db.ref('questions').push(qData).then(() => {
+                alert("✅ प्रश्न जुड़ गया!");
+                document.getElementById('qHi').value = '';
+                document.getElementById('qEn').value = '';
+                document.getElementById('optA').value = '';
+                document.getElementById('optB').value = '';
+                document.getElementById('optC').value = '';
+                document.getElementById('optD').value = '';
+                document.getElementById('qExp').value = '';
+            });
+        }
+
+        // CSV Bulk Upload
+        function uploadCSV() {
+            const fileInput = document.getElementById('csvFile');
+            const file = fileInput.files[0];
+            if (!file) return alert("कृपया पहले कोई .csv फाइल चुनें!");
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const lines = e.target.result.split('\n');
+                const updates = {};
+                let count = 0;
+
+                for (let i = 1; i < lines.length; i++) {
+                    const cols = lines[i].split(',');
+                    if (cols.length >= 7) {
+                        const newKey = db.ref('questions').push().key;
+                        updates['/questions/' + newKey] = {
+                            q_hi: cols[0].trim(),
+                            q_en: cols[1].trim(),
+                            options_hi: [cols[2].trim(), cols[3].trim(), cols[4].trim(), cols[5].trim()],
+                            options_en: [cols[2].trim(), cols[3].trim(), cols[4].trim(), cols[5].trim()],
+                            answer: parseInt(cols[6].trim()) || 0,
+                            category: cols[7] ? cols[7].trim() : 'General',
+                            difficulty: 'Medium'
+                        };
+                        count++;
+                    }
+                }
+
+                if (count > 0) {
+                    db.ref().update(updates).then(() => {
+                        alert(`🎉 ${count} प्रश्न CSV से सफलतापूर्वक अपलोड हो गए!`);
+                        fileInput.value = '';
+                    });
+                } else {
+                    alert("CSV फाइल में सही फॉर्मेट नहीं मिला।");
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function renderSavedQuestions(data) {
+            const list = document.getElementById('savedQuestionsList');
+            list.innerHTML = '';
+            if (!data) return;
+            const entries = Object.entries(data).reverse().slice(0, 30);
+            entries.forEach(([id, q]) => {
+                list.innerHTML += `
+                    <div class="bg-slate-900 p-3 rounded-lg border border-slate-700 flex justify-between items-center text-xs">
+                        <div>
+                            <span class="text-amber-400 font-bold">[${q.category || 'GK'}]</span> ${q.q_hi}
+                        </div>
+                        <button onclick="db.ref('questions/${id}').remove()" class="bg-red-500/20 text-red-400 px-2 py-1 rounded ml-2">Delete</button>
+                    </div>
+                `;
+            });
+        }
+
+        // Tournament Create & Manage
+        function createTournament() {
+            const name = document.getElementById('tName').value.trim();
+            if (!name) return alert("टूर्नामेंट का नाम लिखें!");
+            const tData = {
+                name: name,
+                time: document.getElementById('tTime').value,
+                prize: document.getElementById('tPrize').value || 1000,
+                entryFee: document.getElementById('tEntry').value || 0,
+                questionsCount: document.getElementById('tQuestions').value || 15,
+                rules: document.getElementById('tRules').value,
+                status: 'ACTIVE'
+            };
+            db.ref('tournaments').push(tData).then(() => alert("🏆 Tournament लाइव हो गया!"));
+        }
+
+        function renderTournaments(data) {
+            const container = document.getElementById('tournamentList');
+            container.innerHTML = '';
+            if (!data) return;
+            Object.entries(data).forEach(([id, t]) => {
+                const isLive = t.status === 'ACTIVE';
+                container.innerHTML += `
+                    <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 flex flex-wrap justify-between items-center gap-3">
+                        <div>
+                            <h4 class="font-bold text-amber-400">${t.name} <span class="text-xs px-2 py-0.5 rounded ${isLive ? 'bg-emerald-500/20 text-emerald-400' : 'bg-red-500/20 text-red-400'}">${t.status}</span></h4>
+                            <p class="text-xs text-slate-400 mt-1">समय: ${t.time || 'Anytime'} | इनाम: ${t.prize} Coins | Entry: ${t.entryFee} | प्रश्न: ${t.questionsCount || 15}</p>
+                        </div>
+                        <div class="space-x-2">
+                            <button onclick="db.ref('tournaments/${id}/status').set('${isLive ? 'STOPPED' : 'ACTIVE'}')" class="bg-amber-500/20 text-amber-400 px-3 py-1 rounded text-xs">${isLive ? 'रोकें (Stop)' : 'चालू करें'}</button>
+                            <button onclick="db.ref('tournaments/${id}').remove()" class="bg-red-500/20 text-red-400 px-3 py-1 rounded text-xs">Delete</button>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        // Players Table
+        function renderPlayersTable(users) {
+            const tbody = document.getElementById('playersTableBody');
+            tbody.innerHTML = '';
+            if (!users) return;
+            Object.entries(users).forEach(([uid, u]) => {
+                tbody.innerHTML += `
+                    <tr>
+                        <td class="py-3">
+                            <div class="font-medium">${u.name || 'Player'}</div>
+                            <div class="text-[10px] text-slate-500">${uid}</div>
+                        </td>
+                        <td class="py-3 text-amber-400 font-bold">${u.coins || 0}</td>
+                        <td class="py-3">${u.score || 0}</td>
+                        <td class="py-3">${u.suspended ? '<span class="text-red-400">Suspended</span>' : '<span class="text-emerald-400">Active</span>'}</td>
+                        <td class="py-3 space-x-2">
+                            <button onclick="updateCoins('${uid}', ${(u.coins || 0) + 500})" class="bg-emerald-500/20 text-emerald-400 px-2 py-1 rounded text-xs">+500 Coins</button>
+                            <button onclick="toggleSuspend('${uid}', ${!u.suspended})" class="bg-red-500/20 text-red-400 px-2 py-1 rounded text-xs">${u.suspended ? 'Unban' : 'Suspend'}</button>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        function updateCoins(uid, newCoins) {
+            db.ref(`users/${uid}/coins`).set(newCoins);
+        }
+
+        function toggleSuspend(uid, status) {
+            db.ref(`users/${uid}/suspended`).set(status);
+        }
+
+        // Settings & Notice
+        function saveNotice() {
+            db.ref('settings/notice').set({
+                text: document.getElementById('noticeText').value,
+                maintenance: document.getElementById('maintenanceMode').checked,
+                updatedAt: Date.now()
+            }).then(() => alert("✅ Notice और Maintenance स्टेटस अपडेट हो गया!"));
+        }
+
+        function saveGameSettings() {
+            db.ref('settings/rules').set({
+                timer: parseInt(document.getElementById('setTimer').value) || 25,
+                signupCoins: parseInt(document.getElementById('setSignupCoins').value) || 500,
+                matchQuestions: parseInt(document.getElementById('setMatchQuestions').value) || 15
+            }).then(() => alert("✅ Game Settings सेव हो गईं!"));
+        }
+
+        // Auto-fill saved Gemini Key
+        window.onload = () => {
+            const savedKey = localStorage.getItem('kbc_gemini_key');
+            if (savedKey) document.getElementById('geminiApiKey').value = savedKey;
+        };
+    </script>
+</body>
+</html>
